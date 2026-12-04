@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# MATLAB
+*.asv
+*.mex*
+slprj/
+
+# Data and large outputs (download the data separately, see data/README.md)
+data/*
+!data/README.md
+*.avi
+*.mat
+*.npy
+*.npz
+!src/sim3d/ground_truth/gt_vessel_mask.npz
+*.h5
+out*/
+cache/
+
+# Large generated meshes (small example meshes can be added with: git add -f path/to/file.stl)
+*.stl
+!src/sim3d/ground_truth/gt_vessel.stl
+
+# MATLAB simulation output and logs
+step3_out/
+vols_buff/
+*.log
+worker_progress.txt
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini

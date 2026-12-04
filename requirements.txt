@@ -1,0 +1,7 @@
+numpy
+scipy
+pandas
+matplotlib
+scikit-image
+numpy-stl
+opencv-python   # reading the AVI video; remove if your scripts do not import cv2

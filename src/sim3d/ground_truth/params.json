@@ -1,0 +1,30 @@
+{
+  "buff_netgen": "<path to BUFF>/net_gen",
+  "out": "out",
+  "seed": 2,
+  "center_mm": [
+    0.0,
+    0.0,
+    21.5
+  ],
+  "half_size_mm": [
+    9.5,
+    2.5,
+    7.5
+  ],
+  "trunk_diameter_um": 210.0,
+  "max_level": 2,
+  "deeper_bif_per_mm": 0.0,
+  "peak_vel_mm_s": 50.0,
+  "frame_rate_hz": 50.0,
+  "nframes": 500,
+  "preroll_s": 6.0,
+  "inject_rate": 30.0,
+  "voxel_um": 25.0,
+  "n_nodes": 242,
+  "n_edges": 241,
+  "n_tracks": 2,
+  "frames_zero_based": true,
+  "units": "SI (m, s, m/s)",
+  "axes": "x lateral, y elevation, z depth"
+}
