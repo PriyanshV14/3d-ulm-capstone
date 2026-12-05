@@ -10,5 +10,5 @@ Both scripts: read `net_003.avi` → SVD filter (2 largest singular values remov
 minimum 3 points) → velocity → density map → scoring against `gt_scat_inside.txt` (0.106 mm match radius).
 
 By default both scripts read the data from `data/ultrasr_hf/` in this repository (change `DATA_FOLDER` to use
-another folder). They import `ULM_SETTINGS` from `src/invivo/ulm_brain.py`, so keep that file in place.
-Each run prints a validation report and writes the density map and a `.pkl` file with the tracks to the data folder.
+another folder). They do not depend on `src/invivo/ulm_brain.py`; its two display settings are copied in.
+Each run prints a validation report and writes `density_map_radial_symmetry.png` or `density_map_gaussian_fit.png` and a `.pkl` file with the tracks to `out_2d/` (ignored by git).

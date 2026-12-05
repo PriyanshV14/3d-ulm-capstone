@@ -9,9 +9,8 @@ from scipy.signal import convolve2d
 from scipy.optimize import linear_sum_assignment
 import warnings
 import concurrent.futures
-# ULM_SETTINGS and the tracker helpers live in src/invivo/ulm_brain.py
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'invivo'))
-from ulm_brain import ULM_SETTINGS
+# Display settings shared with src/invivo/ulm_brain.py (same values)
+ULM_SETTINGS = {'UPSAMPLE_RATIO': 10, 'GAUSSIAN_BLUR': 0.0}
 import matplotlib.pyplot as plt
 try:
     import cv2
@@ -22,7 +21,6 @@ except ImportError:
 
 sys.stdout.reconfigure(encoding='utf-8')
 
-from ulm_brain import reconstruct_microbubble_tracks, ULM_SETTINGS
 
 warnings.filterwarnings("ignore", category=UserWarning)
 warnings.filterwarnings("ignore", category=RuntimeWarning)
@@ -148,6 +146,9 @@ if __name__ == '__main__':
     DATA_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'data', 'ultrasr_hf')
     VIDEO_PATH = os.path.join(DATA_FOLDER, "net_003.avi")
     GT_PATH = os.path.join(DATA_FOLDER, "gt_scat_inside.txt")
+    # Results go to out_2d/ in the repository, not into the data folder
+    OUTPUT_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'out_2d')
+    os.makedirs(OUTPUT_FOLDER, exist_ok=True)
 
     print("="*80)
     print(" ULM BENCHMARK: STRICT EID1 (RADIAL SYMMETRY - 2D X-Z EVALUATION)")
@@ -363,24 +364,23 @@ if __name__ == '__main__':
         num_pts = len(pts)
         
         if num_pts > 0:
-            cost_matrix = np.full((num_tracks, num_pts), LARGE_COST)
-            
-            for r, trk in enumerate(active_tracks):
-                for c, pt in enumerate(pts):
-                    dist = np.linalg.norm(trk['pred_loc'] - pt)
-                    
-                    if dist <= MAX_JUMP_PIXELS:
-                        angle_penalty = 0.0
-                        if np.any(trk['velocity']):
-                            dir_current = trk['velocity'] / (np.linalg.norm(trk['velocity']) + 1e-9)
-                            prev_idx = trk['hist'][-1]
-                            prev_loc = pt_coords[prev_idx[0]][prev_idx[1]]
-                            dir_proposed = pt - prev_loc
-                            dir_proposed = dir_proposed / (np.linalg.norm(dir_proposed) + 1e-9)
-                            angle_penalty = (1.0 - np.dot(dir_current, dir_proposed)) * MAX_JUMP_PIXELS
-                            
-                        cost_matrix[r, c] = dist + angle_penalty
-                        
+            # Cost = distance to the predicted position + direction penalty, for every
+            # (track, detection) pair at once. Same formula as the original per-pair loops.
+            P = np.array([t['pred_loc'] for t in active_tracks], dtype=float)
+            V = np.array([t['velocity'] for t in active_tracks], dtype=float)
+            L = np.array([pt_coords[t['hist'][-1][0]][t['hist'][-1][1]] for t in active_tracks], dtype=float)
+            d = P[:, None, :] - pts[None, :, :]
+            dist = np.sqrt(d[..., 0] * d[..., 0] + d[..., 1] * d[..., 1])
+            vn = np.sqrt(V[:, 0] * V[:, 0] + V[:, 1] * V[:, 1])[:, None]
+            dir_current = V / (vn + 1e-9)
+            prop = pts[None, :, :] - L[:, None, :]
+            pn = np.sqrt(prop[..., 0] * prop[..., 0] + prop[..., 1] * prop[..., 1])[..., None]
+            dir_proposed = prop / (pn + 1e-9)
+            dot = dir_current[:, None, 0] * dir_proposed[..., 0] + dir_current[:, None, 1] * dir_proposed[..., 1]
+            angle_penalty = (1.0 - dot) * MAX_JUMP_PIXELS
+            angle_penalty[~np.any(V != 0, axis=1)] = 0.0   # no direction yet for new tracks
+            cost_matrix = np.where(dist <= MAX_JUMP_PIXELS, dist + angle_penalty, LARGE_COST)
+
             row_ind, col_ind = linear_sum_assignment(cost_matrix)
         else:
             row_ind, col_ind = [], []
@@ -517,7 +517,7 @@ if __name__ == '__main__':
     # 7. METRIC 4 & ULM_BRAIN EXACT VISUALIZATION
     # =============================================================================
     import pickle
-    with open(os.path.join(DATA_FOLDER, 'simu2_tracking_state_radial.pkl'), 'wb') as f:
+    with open(os.path.join(OUTPUT_FOLDER, 'simu2_tracking_state_radial.pkl'), 'wb') as f:
         pickle.dump({
             'raw_tracks': raw_tracks, 
             'localized_pts': localized_pts, 
@@ -589,7 +589,7 @@ if __name__ == '__main__':
     ax.set_axis_off()
     
     session_id = "simu2_kinematic_interpolated"
-    output_png = os.path.join(DATA_FOLDER, f'Output_Map_CubeRoot_{session_id}.png')
+    output_png = os.path.join(OUTPUT_FOLDER, 'density_map_radial_symmetry.png')
     fig.savefig(output_png, dpi=dpi, bbox_inches='tight', pad_inches=0)
     plt.close(fig)
     
@@ -600,15 +600,13 @@ if __name__ == '__main__':
     gt_density_grid = np.zeros((GRID_H, GRID_W), dtype=float)
     pred_density_grid = np.zeros((GRID_H, GRID_W), dtype=float)
 
-    for _, row in df_gt.iterrows():
-        gz = int(np.clip((row['z_mm'] - z_bounds[0]) / (z_bounds[-1] - z_bounds[0]) * (GRID_H - 1), 0, GRID_H - 1))
-        gx = int(np.clip((row['x_mm'] - x_bounds[0]) / (x_bounds[-1] - x_bounds[0]) * (GRID_W - 1), 0, GRID_W - 1))
-        gt_density_grid[gz, gx] += 1
+    def grid_index(z_mm, x_mm):
+        gz = np.clip((np.asarray(z_mm) - z_bounds[0]) / (z_bounds[-1] - z_bounds[0]) * (GRID_H - 1), 0, GRID_H - 1).astype(int)
+        gx = np.clip((np.asarray(x_mm) - x_bounds[0]) / (x_bounds[-1] - x_bounds[0]) * (GRID_W - 1), 0, GRID_W - 1).astype(int)
+        return gz, gx
 
-    for p_idx in range(len(localized_pts)):
-        pz = int(np.clip((pred_z_mm[p_idx] - z_bounds[0]) / (z_bounds[-1] - z_bounds[0]) * (GRID_H - 1), 0, GRID_H - 1))
-        px = int(np.clip((pred_x_mm[p_idx] - x_bounds[0]) / (x_bounds[-1] - x_bounds[0]) * (GRID_W - 1), 0, GRID_W - 1))
-        pred_density_grid[pz, px] += 1
+    np.add.at(gt_density_grid, grid_index(df_gt['z_mm'].values, df_gt['x_mm'].values), 1)
+    np.add.at(pred_density_grid, grid_index(pred_z_mm, pred_x_mm), 1)
 
     gt_mask = gaussian_filter(gt_density_grid, sigma=1.0) > 0.05
     pred_mask = gaussian_filter(pred_density_grid, sigma=1.0) > 0.05
