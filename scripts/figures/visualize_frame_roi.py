@@ -18,15 +18,17 @@ from scipy.optimize import linear_sum_assignment
 # The search is mildly biased toward a preferred area (PREFERRED_CENTER_X/Z).
 # =============================================================================
 
-# Folder with gt_scat_inside.txt and the .pkl files written by the 2D pipeline scripts
+# Folder with gt_scat_inside.txt
 DATA_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "data", "ultrasr_hf")
 
 # "radial" or "gaussian"; file names as written by ulm2d_radial_symmetry.py / ulm2d_gaussian_fit.py
 METHOD = "gaussian"
 PICKLE_NAMES = {"radial": "simu2_tracking_state_radial.pkl", "gaussian": "simu2_tracking_gaussian.pkl"}
-PICKLE_PATH = os.path.join(DATA_FOLDER, PICKLE_NAMES[METHOD])
+# .pkl files written by the 2D pipeline scripts to out_2d/
+RESULTS_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "out_2d")
+PICKLE_PATH = os.path.join(RESULTS_FOLDER, PICKLE_NAMES[METHOD])
 GT_PATH = os.path.join(DATA_FOLDER, "gt_scat_inside.txt")
-OUTPUT_FOLDER = os.path.join(DATA_FOLDER, "ULM_Visualizations")
+OUTPUT_FOLDER = os.path.join(RESULTS_FOLDER, "visualizations")
 
 FRAME_NUMBER = 127
 FRAME_INDEX = FRAME_NUMBER - 1
