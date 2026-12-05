@@ -105,7 +105,7 @@ Full tables are in [`results/README.md`](results/README.md).
 ### 1. Install
 
 ```bash
-git clone https://github.com/<your-username>/3d-ulm-capstone.git
+git clone https://github.com/<PriyanshV14>/3d-ulm-capstone.git
 cd 3d-ulm-capstone
 pip install -r requirements.txt
 ```
